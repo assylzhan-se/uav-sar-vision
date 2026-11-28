@@ -40,13 +40,13 @@ People in UAV imagery are often tiny, and reviewing hundreds of photos or long v
 
 ## Current status
 
-Stage 2: working prototype (meeting 22 November 2026).
+Stage 3: fine-tuned models, thermal camera, tests on different views (MVP — January 2027).
 
 | Module | Owner | What works |
 |---|---|---|
-| CV (`src/sar_vision/detection`) | Shalmanov Assylzhan | YOLOv8 person detection, 3 modes (fast / balanced / accurate with SAHI), video processing with a tracker, evaluation on VisDrone ([results](docs/results-baseline.md)) |
-| Backend (`backend/`) | Kurmantayev Ali | REST API, SQLite, geolocation, telemetry from EXIF/DJI XMP, video upload, history, CSV/KML export, statistics |
-| Frontend (`frontend/`) | Shakalova Diana | Operator screen: upload photo or video, mode and threshold, boxes, list with filters, map, history, export |
+| CV (`src/sar_vision/detection`) | Shalmanov Assylzhan | YOLOv8 person detection in 3 modes; **models fine-tuned for drones**: `sar-rgb` (VisDrone) and `sar-thermal` (HIT-UAV thermal camera), automatic choice; video with a tracker; evaluation **by camera view** (top / oblique / side) — [results v1](docs/results-v1.md), [baseline](docs/results-baseline.md) |
+| Backend (`backend/`) | Kurmantayev Ali | REST API, SQLite, geolocation, EXIF/DJI XMP telemetry, video, history, CSV/KML export, statistics; model choice per request, demo gallery |
+| Frontend (`frontend/`) | Shakalova Diana | Operator screen: photo or video, model and mode, boxes, list with filters, map, history, export; gallery of examples, "before / after" comparison |
 
 ## Quick start (demo)
 
@@ -62,7 +62,11 @@ cd frontend && npm install && npm run dev       # terminal 2, http://localhost:5
 ```
 
 The header must show a green **"Сервер подключён · детектор YOLOv8"**. Yellow "mock" or red
-"Сервер недоступен" means the demo is NOT using the real model.
+"Сервер недоступен" means the demo is NOT using the real model. Ready examples (top, oblique,
+side, night, thermal, video) are in the block **"Примеры для проверки"** (`demo/`).
+
+Trained weights are in `models/` (see [models/README.md](models/README.md)); to train again:
+`scripts/prepare_datasets.py` + `scripts/train.py`, or on a free GPU: `notebooks/train_colab.ipynb`.
 
 CV only: `python -m sar_vision.detection --image frame.jpg --compare` (all modes),
 `python -m sar_vision.detection --video flight.mp4 --every 1`.

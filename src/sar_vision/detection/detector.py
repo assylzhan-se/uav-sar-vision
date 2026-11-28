@@ -6,7 +6,7 @@ Three ready-made modes (measured on 40 VisDrone val images, see docs/results-bas
     balanced  whole frame at 1280 px     recall 0.42   ~0.6 s/img on CPU
     accurate  SAHI tiles of 416 px       recall 0.51   ~2.7 s/img on CPU
 
-Fine-tuning on VisDrone -> HERIDAL/SARD comes later; only the weights file will change.
+The same modes work with every model of models.py (COCO baseline, fine-tuned RGB, thermal).
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import numpy as np
 
 from .schema import Detection
 
-PERSON_CLASS_ID = 0  # "person" in COCO
+PERSON_CLASS_ID = 0  # "person" in COCO and the only class of our fine-tuned models
 ImageInput = Union[str, Path, np.ndarray]
 
 MODES: dict[str, dict] = {
@@ -37,7 +37,8 @@ class PersonDetector:
 
     def __init__(self, weights: str = "yolov8s.pt", conf: float = 0.25, tiling: bool = False,
                  tile: int = 640, overlap: float = 0.2, imgsz: int = 640,
-                 device: str | None = None) -> None:
+                 device: str | None = None, extra_weights: list[str] | None = None,
+                 merge_iou: float = 0.5) -> None:
         if not 0.0 < conf < 1.0:
             raise ValueError("conf must be between 0 and 1")
         if not 0.0 <= overlap < 1.0:
@@ -51,8 +52,12 @@ class PersonDetector:
         self.overlap = overlap
         self.imgsz = imgsz
         self.device = device
+        self.merge_iou = merge_iou
         self._yolo = None
         self._sahi = None
+        # ensemble: more models with the same settings; their boxes are merged (merge_detections)
+        self.extra = [PersonDetector(w, conf, tiling, tile, overlap, imgsz, device)
+                      for w in (extra_weights or [])]
 
     @classmethod
     def from_mode(cls, mode: str = DEFAULT_MODE, **kwargs) -> "PersonDetector":
@@ -64,9 +69,12 @@ class PersonDetector:
     # -- public -------------------------------------------------------------------------------
     def detect(self, image: ImageInput, frame: int = 0) -> list[Detection]:
         img = load_image(image)
-        if self.tiling:
-            return self._detect_tiled(img, frame)
-        return self._detect_full(img, frame)
+        dets = self._detect_tiled(img, frame) if self.tiling else self._detect_full(img, frame)
+        if not self.extra:
+            return dets
+        for other in self.extra:
+            dets += other.detect(img, frame)
+        return merge_detections(dets, self.merge_iou)
 
     # -- internals ----------------------------------------------------------------------------
     def _load_yolo(self):
@@ -105,9 +113,30 @@ class PersonDetector:
         return dets
 
 
+def merge_detections(dets: list[Detection], iou: float = 0.5) -> list[Detection]:
+    """Merge boxes of several models: the most confident box wins, boxes overlapping it with
+    IoU >= iou are dropped (non-maximum suppression, one class)."""
+    keep: list[Detection] = []
+    for d in sorted(dets, key=lambda x: -x.confidence):
+        x1, y1, x2, y2 = d.bbox
+        dup = False
+        for k in keep:
+            a1, b1, a2, b2 = k.bbox
+            inter = max(0.0, min(x2, a2) - max(x1, a1)) * max(0.0, min(y2, b2) - max(y1, b1))
+            union = (x2 - x1) * (y2 - y1) + (a2 - a1) * (b2 - b1) - inter
+            if union > 0 and inter / union >= iou:
+                dup = True
+                break
+        if not dup:
+            keep.append(d)
+    return keep
+
+
 def load_image(image: ImageInput) -> np.ndarray:
-    """Read an image as a BGR array (OpenCV format)."""
+    """Read an image as a BGR array (OpenCV format). Grey (thermal) frames become 3-channel."""
     if isinstance(image, np.ndarray):
+        if image.ndim == 2:
+            return np.repeat(image[:, :, None], 3, axis=2)
         if image.ndim != 3 or image.shape[2] != 3:
             raise ValueError("expected a colour image with shape (H, W, 3)")
         return image

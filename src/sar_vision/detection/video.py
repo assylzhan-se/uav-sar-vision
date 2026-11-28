@@ -1,7 +1,7 @@
 """Video processing: sample frames, detect people, merge repeated detections into tracks."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator, Protocol
 
@@ -23,6 +23,7 @@ class VideoFinding:
     time_s: float             # time of that frame in the video
     hits: int                 # on how many sampled frames the person was seen
     frame_image: np.ndarray   # the frame itself (BGR), to show the operator
+    others: list[Detection] = field(default_factory=list)  # other people found on that frame
 
 
 def iter_frames(path: str | Path, every_s: float = 1.0,
@@ -60,7 +61,7 @@ def process_video(path: str | Path, detector: _Detector, every_s: float = 1.0,
     Returns (findings, stats); stats has frames_processed, raw_detections, duration_s.
     """
     tracker = tracker or SimpleTracker()
-    best_frames: dict[int, tuple[float, np.ndarray]] = {}
+    best_frames: dict[int, tuple[float, np.ndarray, list[Detection]]] = {}
     frames = raw = 0
     last_t = 0.0
     for n, t, img in iter_frames(path, every_s, max_frames):
@@ -71,11 +72,12 @@ def process_video(path: str | Path, detector: _Detector, every_s: float = 1.0,
         for tid, d in zip(tracker.update(dets), dets):
             best = next(tr.best for tr in tracker.tracks if tr.track_id == tid)
             if best is d:   # this frame holds the best view of the person so far
-                best_frames[tid] = (t, img)
+                best_frames[tid] = (t, img, dets)
     findings = []
     for tr in tracker.summary(min_hits):
-        t, img = best_frames[tr.track_id]
-        findings.append(VideoFinding(tr.track_id, tr.best, t, tr.hits, img))
+        t, img, frame_dets = best_frames[tr.track_id]
+        others = [d for d in frame_dets if d is not tr.best]
+        findings.append(VideoFinding(tr.track_id, tr.best, t, tr.hits, img, others))
     stats = {"frames_processed": frames, "raw_detections": raw,
              "people": len(findings), "duration_s": round(last_t, 2)}
     return findings, stats

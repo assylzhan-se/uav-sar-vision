@@ -1,0 +1,137 @@
+[
+ {
+  "file": "rgb/top_crossroad.jpg",
+  "title": "Перекрёсток сверху",
+  "view": "top",
+  "camera": "rgb",
+  "source": "VisDrone2019-DET-val 0000333_01765_d_0000010",
+  "people": 34,
+  "note": "Размечено людей: 34. Камера строго вниз, люди 5–10 пикселей. Базовая модель здесь не находила никого."
+ },
+ {
+  "file": "rgb/top_parking.jpg",
+  "title": "Рынок и парковка сверху",
+  "view": "top",
+  "camera": "rgb",
+  "source": "VisDrone2019-DET-val 0000129_02411_d_0000138",
+  "people": 46,
+  "note": "Размечено людей: 46."
+ },
+ {
+  "file": "rgb/top_street.jpg",
+  "title": "Улица сверху",
+  "view": "top",
+  "camera": "rgb",
+  "source": "VisDrone2019-DET-val 0000216_00520_d_0000001",
+  "people": 26,
+  "note": "Размечено людей: 26."
+ },
+ {
+  "file": "rgb/oblique_square.jpg",
+  "title": "Площадь, наклонная камера",
+  "view": "oblique",
+  "camera": "rgb",
+  "source": "VisDrone2019-DET-val 0000308_04401_d_0000327",
+  "people": 47,
+  "note": "Размечено людей: 47."
+ },
+ {
+  "file": "rgb/oblique_courts.jpg",
+  "title": "Спортплощадки, наклон",
+  "view": "oblique",
+  "camera": "rgb",
+  "source": "VisDrone2019-DET-val 0000086_01954_d_0000005",
+  "people": 167,
+  "note": "Размечено людей: 167."
+ },
+ {
+  "file": "rgb/oblique_night.jpg",
+  "title": "Ночной перекрёсток",
+  "view": "oblique",
+  "camera": "rgb",
+  "source": "VisDrone2019-DET-val 0000117_00112_d_0000087",
+  "people": 107,
+  "note": "Размечено людей: 107. Ночь, обычная камера: здесь тепловизор был бы лучше."
+ },
+ {
+  "file": "rgb/side_street.jpg",
+  "title": "Улица сбоку",
+  "view": "side",
+  "camera": "rgb",
+  "source": "VisDrone2019-DET-val 0000291_05201_d_0000893",
+  "people": 85,
+  "note": "Размечено людей: 85."
+ },
+ {
+  "file": "rgb/side_courts.jpg",
+  "title": "Спортплощадки сбоку",
+  "view": "side",
+  "camera": "rgb",
+  "source": "VisDrone2019-DET-val 0000295_02400_d_0000033",
+  "people": 175,
+  "note": "Размечено людей: 175."
+ },
+ {
+  "file": "rgb/side_avenue.jpg",
+  "title": "Проспект сбоку",
+  "view": "side",
+  "camera": "rgb",
+  "source": "VisDrone2019-DET-val 0000081_00000_d_0000001",
+  "people": 83,
+  "note": "Размечено людей: 83."
+ },
+ {
+  "file": "thermal/angle30_courts.jpg",
+  "title": "Тепловизор, угол 30°",
+  "view": "side",
+  "camera": "thermal",
+  "source": "HIT-UAV test 0_70_30_0_01863 (70 м)",
+  "people": 14,
+  "note": "Размечено людей: 14."
+ },
+ {
+  "file": "thermal/angle60_field.jpg",
+  "title": "Тепловизор, угол 60°",
+  "view": "oblique",
+  "camera": "thermal",
+  "source": "HIT-UAV test 1_80_60_0_01256 (80 м)",
+  "people": 16,
+  "note": "Размечено людей: 16."
+ },
+ {
+  "file": "thermal/angle90_field.jpg",
+  "title": "Тепловизор, сверху",
+  "view": "top",
+  "camera": "thermal",
+  "source": "HIT-UAV test 1_100_90_0_02520 (100 м)",
+  "people": 12,
+  "note": "Размечено людей: 12."
+ },
+ {
+  "file": "video/thermal_70m_top.mov",
+  "title": "Видео: тепловизор, 70 м, сверху",
+  "view": "top",
+  "camera": "thermal",
+  "source": "HIT-UAV video_sample 70m-90_1.mov",
+  "thumb": "thumbs/thermal_70m_top.jpg",
+  "note": "Настоящее видео с тепловизора дрона, 33 с."
+ },
+ {
+  "file": "video/thermal_130m_oblique.mov",
+  "title": "Видео: тепловизор, 130 м, наклон",
+  "view": "oblique",
+  "camera": "thermal",
+  "source": "HIT-UAV video_sample 130m-60_3.mov",
+  "thumb": "thumbs/thermal_130m_oblique.jpg",
+  "note": "Настоящее видео с тепловизора дрона, 35 с, высота 130 м."
+ },
+ {
+  "file": "video/synthetic_flyover.mp4",
+  "title": "Видео: синтетический пролёт",
+  "view": "oblique",
+  "camera": "rgb",
+  "source": "сделано из VisDrone 0000308_04401_d_0000327 (scripts/make_demo_video.py)",
+  "thumb": "thumbs/synthetic_flyover.jpg",
+  "note": "Синтетическое: камера «едет» по одному снимку."
+ }
+]

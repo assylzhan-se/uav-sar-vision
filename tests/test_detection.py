@@ -70,7 +70,8 @@ def test_load_image_errors(tmp_path: Path):
     with pytest.raises(FileNotFoundError):
         load_image(tmp_path / "missing.jpg")
     with pytest.raises(ValueError):
-        load_image(np.zeros((10, 10), dtype=np.uint8))  # grey image, not colour
+        load_image(np.zeros((10, 10, 4), dtype=np.uint8))  # 4 channels
+    assert load_image(np.zeros((10, 10), dtype=np.uint8)).shape == (10, 10, 3)  # thermal grey
 
 
 def test_draw_detections_draws_and_keeps_original():
@@ -115,3 +116,22 @@ def test_tiling_finds_small_people_that_full_frame_misses(sample):
     tiled = PersonDetector(weights=WEIGHTS, tiling=True).detect(field)
     assert len(tiled) >= 8
     assert len(tiled) > len(full)
+
+
+def test_merge_detections_keeps_the_most_confident_of_overlapping_boxes():
+    from sar_vision.detection import merge_detections
+    a = Detection(0, 0, 10, 20, 0.9)
+    b = Detection(1, 1, 11, 21, 0.6)      # same person from the second model
+    c = Detection(50, 50, 60, 70, 0.4)    # another person only the second model found
+    assert merge_detections([b, c, a]) == [a, c]
+    assert merge_detections([]) == []
+
+
+def test_ensemble_detector_merges_models(monkeypatch):
+    det = PersonDetector(extra_weights=["other.pt"])
+    assert len(det.extra) == 1 and det.extra[0].weights == "other.pt"
+    monkeypatch.setattr(PersonDetector, "_detect_full",
+                        lambda self, img, frame: [Detection(0, 0, 10, 20, 0.9 if self.weights == "yolov8s.pt" else 0.5),
+                                                  *([Detection(40, 40, 60, 80, 0.7)] if self.weights == "other.pt" else [])])
+    out = det.detect(np.zeros((100, 100, 3), np.uint8))
+    assert [d.confidence for d in out] == [0.9, 0.7]
