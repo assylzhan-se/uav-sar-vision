@@ -54,3 +54,15 @@ def test_process_video_merges_one_person(video):
     assert f.frame_image.shape == (240, 320, 3)
     assert f.detection.frame == 35               # the most confident view (highest frame here)
     assert f.time_s == pytest.approx(3.5)
+    assert f.others == []                        # nobody else on that frame
+
+
+def test_process_video_keeps_other_people_of_the_frame(video):
+    class TwoPeople:
+        def detect(self, image, frame=0):
+            return [Detection(10, 10, 30, 50, 0.9, frame), Detection(200, 100, 220, 140, 0.5, frame)]
+
+    findings, _ = process_video(video, TwoPeople(), every_s=1)
+    assert len(findings) == 2
+    for f in findings:
+        assert len(f.others) == 1 and f.others[0] is not f.detection

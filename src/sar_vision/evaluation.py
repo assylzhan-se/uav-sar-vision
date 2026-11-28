@@ -6,6 +6,16 @@ or YOLO format (class cx cy w h, normalised; people = class 0).
     python -m sar_vision.evaluation --images data/VisDrone2019-DET-val/images \
         --labels data/VisDrone2019-DET-val/annotations --format visdrone \
         --modes fast,balanced,accurate --limit 40
+
+Compare models by camera view (top / oblique / side, docs/test-views.json):
+
+    python -m sar_vision.evaluation ... --models coco,sar-rgb --modes balanced \
+        --views docs/test-views.json --per-view 25
+
+Thermal (HIT-UAV, file names hold the camera angle: daylight_altitude_angle_...):
+
+    python -m sar_vision.evaluation --images hit/images/test --labels hit/labels/test \
+        --format yolo --models coco,sar-thermal --group-by hit-angle --per-view 40
 """
 from __future__ import annotations
 
@@ -155,27 +165,71 @@ def collect_pairs(images: Path, labels: Path, fmt: str, limit: int | None,
     return pairs
 
 
+def view_of(img: Path, how: str, views: dict | None) -> str | None:
+    """Camera view of an image: from docs/test-views.json (labelled by hand, per image) or from
+    the HIT-UAV file name. None = image is not in the labelled test set (skipped)."""
+    if how == "hit-angle":
+        angle = int(img.stem.split("_")[2])          # e.g. 1_60_30_0_01234 -> 30 degrees
+        return "top" if angle >= 80 else "oblique" if angle >= 50 else "side"
+    if views is not None:
+        return views.get(img.stem)
+    return "all"
+
+
+def group_pairs(pairs, how: str, views: dict | None, per_view: int | None) -> dict[str, list]:
+    groups: dict[str, list] = {}
+    for img, gt in pairs:
+        view = view_of(img, how, views)
+        if view is None:
+            continue
+        g = groups.setdefault(view, [])
+        if not per_view or len(g) < per_view:
+            g.append((img, gt))
+    order = ["top", "oblique", "side", "all"]
+    return {k: groups[k] for k in order if k in groups}
+
+
+VIEW_LABEL = {"top": "сверху", "oblique": "наклон", "side": "сбоку", "all": "все"}
+
+
 def main() -> None:
-    from .detection import MODES, PersonDetector
+    import json
+    from .detection import MODES, PersonDetector, build_detector
     ap = argparse.ArgumentParser(description="Evaluate person detection (recall, precision, AP50)")
     ap.add_argument("--images", type=Path, required=True)
     ap.add_argument("--labels", type=Path, required=True)
     ap.add_argument("--format", choices=["visdrone", "yolo"], default="visdrone")
     ap.add_argument("--modes", default="fast,balanced,accurate")
-    ap.add_argument("--weights", default="yolov8s.pt")
+    ap.add_argument("--models", default="coco",
+                    help="comma list of model names (coco, sar-rgb, sar-thermal) or .pt paths")
+    ap.add_argument("--weights", default=None, help="(old option) one .pt file")
     ap.add_argument("--conf", type=float, default=0.15)
     ap.add_argument("--limit", type=int, default=40, help="number of images (0 = all)")
+    ap.add_argument("--views", type=Path, help="JSON with the camera view of each test image")
+    ap.add_argument("--group-by", choices=["none", "views", "hit-angle"], default=None)
+    ap.add_argument("--per-view", type=int, default=0, help="images per view group (0 = all)")
+    ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
-    pairs = collect_pairs(a.images, a.labels, a.format, a.limit or None)
-    print(f"{len(pairs)} images, {sum(len(g) for _, g in pairs)} people, IoU 0.5, conf {a.conf}\n")
-    print("| Mode | Recall | Precision | AP50 | ms / image |")
-    print("|---|---|---|---|---|")
-    for mode in a.modes.split(","):
-        if mode not in MODES:
-            raise SystemExit(f"unknown mode {mode}")
-        m = evaluate(PersonDetector.from_mode(mode, weights=a.weights, conf=a.conf), pairs)
-        print(f"| {mode} | {m.recall:.3f} | {m.precision:.3f} | {m.ap50:.3f} | {m.ms_per_image:.0f} |",
-              flush=True)
+    how = a.group_by or ("views" if a.views else "none")
+    views = json.loads(a.views.read_text(encoding="utf-8"))["images"] if a.views else None
+    limit = None if how != "none" else (a.limit or None)
+    pairs = collect_pairs(a.images, a.labels, a.format, limit, a.seed)
+    groups = group_pairs(pairs, how, views, a.per_view or None)
+    print("Groups: " + ", ".join(f"{VIEW_LABEL[k]} {len(v)} images / {sum(len(g) for _, g in v)} "
+                                 f"people" for k, v in groups.items()) + f"; IoU 0.5, conf {a.conf}\n")
+    print("| Model | Mode | View | Recall | Precision | AP50 | ms / image |")
+    print("|---|---|---|---|---|---|---|")
+    models = [a.weights] if a.weights else a.models.split(",")
+    for model in models:
+        for mode in a.modes.split(","):
+            if mode not in MODES:
+                raise SystemExit(f"unknown mode {mode}")
+            det = (PersonDetector.from_mode(mode, weights=model, conf=a.conf) if model.endswith(".pt")
+                   else build_detector(model, mode, a.conf))
+            for view, group in groups.items():
+                m = evaluate(det, group)
+                print(f"| {model} | {mode} | {VIEW_LABEL[view]} | {m.recall:.3f} | {m.precision:.3f}"
+                      f" | {m.ap50:.3f} | {m.ms_per_image:.0f} |", flush=True)
 
 
 if __name__ == "__main__":

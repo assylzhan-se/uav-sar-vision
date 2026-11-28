@@ -19,6 +19,11 @@ runs/
 *.mbtiles
 reports/raw/
 
+# ...except our trained models and the demo gallery (small, needed to run the demo)
+!models/*.pt
+!demo/**/*.mp4
+!demo/**/*.mov
+
 # Secrets and local settings
 .env
 config/*.local.yaml

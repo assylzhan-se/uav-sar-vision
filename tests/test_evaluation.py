@@ -51,3 +51,19 @@ def test_evaluate_with_fake_detector(tmp_path):
     m = evaluate(Fake(), [(img, gt)])
     assert (m.persons, m.tp, m.fp, m.fn) == (2, 1, 1, 1)
     assert m.recall == 0.5 and m.precision == 0.5
+
+
+def test_views_grouping():
+    from pathlib import Path
+    from sar_vision.evaluation import group_pairs, view_of
+    views = {"0000333_0": "top", "0000333_1": "top", "0000333_2": "top", "0000333_3": "top",
+             "0000333_4": "top", "0000291_1": "side"}
+    assert view_of(Path("0000333_0.jpg"), "views", views) == "top"
+    assert view_of(Path("0000999_1.jpg"), "views", views) is None     # not labelled -> skipped
+    assert view_of(Path("1_60_90_0_01.jpg"), "hit-angle", None) == "top"
+    assert view_of(Path("0_100_60_0_01.jpg"), "hit-angle", None) == "oblique"
+    assert view_of(Path("0_100_30_0_01.jpg"), "hit-angle", None) == "side"
+    pairs = ([(Path(f"0000333_{i}.jpg"), None) for i in range(5)] + [(Path("0000291_1.jpg"), None)]
+             + [(Path("0000999_1.jpg"), None)])
+    g = group_pairs(pairs, "views", views, per_view=3)
+    assert list(g) == ["top", "side"] and len(g["top"]) == 3 and len(g["side"]) == 1
